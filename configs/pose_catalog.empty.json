@@ -1,0 +1,7 @@
+{
+  "version": "so101-lab-template-v1",
+  "units": "degrees (gripper: 0..100)",
+  "description": "Empty example. Never use fictional joint angles to drive a real robot.",
+  "presets": {},
+  "primitives": {}
+}
