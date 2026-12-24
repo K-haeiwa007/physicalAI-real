@@ -327,19 +327,23 @@ case "$COMMAND" in
     ;;
   pen-capture-background)
     is_nonneg_int "$PEN_INDEX" || fail 'Pen camera index must be >= 0.'
+    PEN_CAPTURE_ARGS=()
+    if [[ "$EXECUTE" == true ]]; then PEN_CAPTURE_ARGS+=(--execute); fi
     run_command "$EXECUTE" none uv run python "$PROJECT_DIR/scripts/pen_setup_sequence.py" capture-background \
       --camera-index "$PEN_INDEX" --width "$WRIST_CAMERA_WIDTH" --height "$WRIST_CAMERA_HEIGHT" \
-      --roi "$PEN_ROI" --background "$PEN_IMAGE" --execute
+      --roi "$PEN_ROI" --background "$PEN_IMAGE" "${PEN_CAPTURE_ARGS[@]}"
     ;;
   pen-wait)
     PEN_SKIP_ARGS=()
+    PEN_LIVE_ARGS=()
     if [[ "$SKIP_MOTOR_CHECK" == true ]]; then PEN_SKIP_ARGS+=(--skip-motor-check); fi
+    if [[ "$EXECUTE" == true ]]; then PEN_LIVE_ARGS+=(--execute --i-understand-this-will-move-robot); fi
     run_command "$EXECUTE" follower uv run python "$PROJECT_DIR/scripts/pen_setup_sequence.py" wait-for-pen \
       --pose-path "$POSE_OUTPUT" --name "$NAME" --follower-port "$FOLLOWER_PORT" --follower-id "$FOLLOWER_ID" \
       --open-position "$OPEN_POSITION" --camera-index "$PEN_INDEX" --width "$WRIST_CAMERA_WIDTH" \
       --height "$WRIST_CAMERA_HEIGHT" --roi "$PEN_ROI" --background "$PEN_IMAGE" \
       --duration "$DURATION" --max-arm-delta "$MAX_DELTA" \
-      "${PEN_SKIP_ARGS[@]}" --execute --i-understand-this-will-move-robot
+      "${PEN_SKIP_ARGS[@]}" "${PEN_LIVE_ARGS[@]}"
     ;;
   *) fail "Unknown command: $COMMAND (run --help)" ;;
 esac
