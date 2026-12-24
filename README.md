@@ -492,6 +492,7 @@ python -m unittest discover -s tests -v
 | [09 GitHubへの登録・更新](docs/09_github_publish.md) | 個人リポジトリ作成・開発・共有 |
 | [10 元コードとの対応](docs/10_source_mapping.md) | 出典・機能選定 |
 | [11 Macからpythagorasへ](docs/11_pythagoras_ssh.md) | SSH接続・USB診断・注意点 |
+| [12 ペン挿入待ちシーケンス](docs/12_pen_loading_sequence.md) | 待機姿勢・グリッパー開放・カメラ検出 |
 
 **不具合の報告時に残す情報：** 実行したコマンド、エラー全文、`hostname`、LeRobotのバージョン、使用したUSBポート、実際の現象。トークンなどの機密情報は共有しないでください。
 
