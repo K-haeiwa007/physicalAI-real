@@ -45,6 +45,9 @@ def _roi(frame, roi_text: str):
 
 
 def capture_background(args) -> int:
+    if not args.execute:
+        print("Preview only: no camera will be opened or image written. Add --execute to capture.")
+        return 0
     try:
         import cv2
     except ImportError as exc:
@@ -87,6 +90,17 @@ def _wait_for_pen(args) -> int:
     recorded_id = entry.get("recorded_robot_id")
     if recorded_id and recorded_id != args.follower_id:
         raise ValueError(f"Pose was recorded for robot id '{recorded_id}', not '{args.follower_id}'.")
+    camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
+    try:
+        roi_shape = _roi(frame, args.roi).shape[:2]
+    finally:
+        camera.release()
+    if roi_shape != background.shape[:2]:
+        raise ValueError(
+            f"Background size {background.shape[1]}x{background.shape[0]} does not match "
+            f"current ROI {roi_shape[1]}x{roi_shape[0]}; recapture the background."
+        )
+
     print(json.dumps({
         "wait_pose_file": str(args.pose_path), "wait_pose_name": args.name,
         "arm_target": pose, "gripper_open_position": args.open_position,
@@ -178,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--height", type=int, default=480)
         command.add_argument("--roi", required=True, help="Camera rectangle x,y,width,height")
         command.add_argument("--background", type=Path, required=True)
+    capture.add_argument("--execute", action="store_true")
     capture.set_defaults(handler=capture_background)
     wait.add_argument("--pose-path", type=Path, required=True)
     wait.add_argument("--name", required=True)
