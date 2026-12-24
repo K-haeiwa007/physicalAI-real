@@ -90,17 +90,6 @@ def _wait_for_pen(args) -> int:
     recorded_id = entry.get("recorded_robot_id")
     if recorded_id and recorded_id != args.follower_id:
         raise ValueError(f"Pose was recorded for robot id '{recorded_id}', not '{args.follower_id}'.")
-    camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
-    try:
-        roi_shape = _roi(frame, args.roi).shape[:2]
-    finally:
-        camera.release()
-    if roi_shape != background.shape[:2]:
-        raise ValueError(
-            f"Background size {background.shape[1]}x{background.shape[0]} does not match "
-            f"current ROI {roi_shape[1]}x{roi_shape[0]}; recapture the background."
-        )
-
     print(json.dumps({
         "wait_pose_file": str(args.pose_path), "wait_pose_name": args.name,
         "arm_target": pose, "gripper_open_position": args.open_position,
@@ -111,6 +100,17 @@ def _wait_for_pen(args) -> int:
     }, ensure_ascii=False, indent=2))
     if not require_live_opt_in(args.execute, args.i_understand_this_will_move_robot):
         return 0
+
+    camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
+    try:
+        roi_shape = _roi(frame, args.roi).shape[:2]
+    finally:
+        camera.release()
+    if roi_shape != background.shape[:2]:
+        raise ValueError(
+            f"Background size {background.shape[1]}x{background.shape[0]} does not match "
+            f"current ROI {roi_shape[1]}x{roi_shape[0]}; recapture the background."
+        )
 
     follower = None
     camera = None
