@@ -41,6 +41,10 @@ WRIST_CAMERA_HEIGHT="${WRIST_CAMERA_HEIGHT:-480}"
 WRIST_CAMERA_FPS="${WRIST_CAMERA_FPS:-15}"
 POSE_OUTPUT="${POSE_OUTPUT:-$HOME/so101-datasets/poses/basic_pose_presets.json}"
 CAMERA_INDEXES="${CAMERA_INDEXES:-0,1,2}"
+PEN_CAMERA_INDEX="${PEN_CAMERA_INDEX:-$WRIST_CAMERA_INDEX}"
+PEN_CAMERA_ROI="${PEN_CAMERA_ROI:-0,0,$WRIST_CAMERA_WIDTH,$WRIST_CAMERA_HEIGHT}"
+PEN_BACKGROUND="${PEN_BACKGROUND:-$HOME/so101-datasets/poses/pen-loading-empty.png}"
+PEN_OPEN_POSITION="${PEN_OPEN_POSITION:-}"
 
 usage() {
   cat <<'HELP'
@@ -55,6 +59,8 @@ Usage:
   bash scripts/so101.sh play-pose --name NAME [--duration N] [--max-delta N] [--arm-only] [--execute]
   bash scripts/so101.sh cameras [--execute]
   bash scripts/so101.sh diagnose-cameras [--indexes 0,1,2] [--execute]
+  bash scripts/so101.sh pen-capture-background [--camera-index N] [--roi x,y,w,h] [--execute]
+  bash scripts/so101.sh pen-wait --name WAIT_POSE [--open-position 0..100] [--execute]
 
 Safe by default: except 'check', all commands only print a preview unless
 --execute is explicitly present. For robot movements, also verify start pose,
@@ -64,6 +70,7 @@ Local pose programs live in THIS template's scripts/, not in the research repo.
 LeRobot must be installed separately in LEROBOT_DIR.
 Bundled calibration requires USE_TEMPLATE_CALIBRATION=true in .env.
 Do not use --arm-only unless you intentionally exclude gripper motor 6.
+Pen detection uses a saved empty-scene camera ROI and does not start a standing motion.
 HELP
 }
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
@@ -194,13 +201,17 @@ EPISODES="$RECORD_EPISODES"
 REC_SECONDS="$RECORD_SECONDS"
 TASK="$RECORD_TASK"
 INDEXES="$CAMERA_INDEXES"
+OPEN_POSITION="$PEN_OPEN_POSITION"
+PEN_INDEX="$PEN_CAMERA_INDEX"
+PEN_ROI="$PEN_CAMERA_ROI"
+PEN_IMAGE="$PEN_BACKGROUND"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --execute) EXECUTE=true; shift ;;
     --with-wrist-camera) WITH_CAMERA=true; shift ;;
     --arm-only) ARM_ONLY=true; shift ;;
     --overwrite) OVERWRITE=true; shift ;;
-    --episode|--name|--seconds|--episodes|--task|--duration|--max-delta|--indexes)
+    --episode|--name|--seconds|--episodes|--task|--duration|--max-delta|--indexes|--open-position|--camera-index|--roi|--background)
       [[ $# -ge 2 ]] || fail "Missing value after $1"
       case "$1" in
         --episode) EPISODE="$2" ;;
@@ -211,6 +222,10 @@ while [[ $# -gt 0 ]]; do
         --duration) DURATION="$2" ;;
         --max-delta) MAX_DELTA="$2" ;;
         --indexes) INDEXES="$2" ;;
+        --open-position) OPEN_POSITION="$2" ;;
+        --camera-index) PEN_INDEX="$2" ;;
+        --roi) PEN_ROI="$2" ;;
+        --background) PEN_IMAGE="$2" ;;
       esac
       shift 2 ;;
     *) fail "Unknown argument: $1" ;;
@@ -230,6 +245,13 @@ if [[ "$COMMAND" == replay ]]; then is_nonneg_int "$EPISODE" || fail 'Episode mu
 if [[ "$COMMAND" == record ]]; then
   is_pos_int "$EPISODES" || fail 'Episodes must be positive.'
   is_pos_int "$REC_SECONDS" || fail 'Seconds must be positive.'
+fi
+if [[ "$COMMAND" == pen-wait ]]; then
+  [[ "$NAME" =~ ^[A-Za-z][A-Za-z0-9_-]{0,63}$ ]] || fail 'pen-wait requires --name with a saved absolute wait pose.'
+  [[ "$OPEN_POSITION" =~ ^[0-9]+([.][0-9]+)?$ ]] || fail 'Set a verified PEN_OPEN_POSITION in .env or pass --open-position (0..100).'
+  awk -v value="$OPEN_POSITION" 'BEGIN { exit !(value >= 0 && value <= 100) }' || fail 'Open position must be in 0..100.'
+  is_nonneg_int "$PEN_INDEX" || fail 'Pen camera index must be >= 0.'
+  [[ -n "$PEN_ROI" && -n "$PEN_IMAGE" ]] || fail 'PEN_CAMERA_ROI and PEN_BACKGROUND must be configured.'
 fi
 if [[ "$COMMAND" == save-pose || "$COMMAND" == save-follower-pose || "$COMMAND" == save-delta || "$COMMAND" == play-pose ]]; then
   [[ "$NAME" =~ ^[A-Za-z][A-Za-z0-9_-]{0,63}$ ]] || fail 'Use --name with letters/digits/_/- (first char a letter).'
@@ -302,6 +324,22 @@ case "$COMMAND" in
     run_command "$EXECUTE" none uv run python "$PROJECT_DIR/scripts/diagnose_so101_opencv_multi_camera.py" \
       --indexes "$INDEXES" --width 320 --height 240 --fps 10 --duration 5 \
       --out-dir "$PROJECT_DIR/results/camera_diagnostics" --execute
+    ;;
+  pen-capture-background)
+    is_nonneg_int "$PEN_INDEX" || fail 'Pen camera index must be >= 0.'
+    run_command "$EXECUTE" none uv run python "$PROJECT_DIR/scripts/pen_setup_sequence.py" capture-background \
+      --camera-index "$PEN_INDEX" --width "$WRIST_CAMERA_WIDTH" --height "$WRIST_CAMERA_HEIGHT" \
+      --roi "$PEN_ROI" --background "$PEN_IMAGE" --execute
+    ;;
+  pen-wait)
+    PEN_SKIP_ARGS=()
+    if [[ "$SKIP_MOTOR_CHECK" == true ]]; then PEN_SKIP_ARGS+=(--skip-motor-check); fi
+    run_command "$EXECUTE" follower uv run python "$PROJECT_DIR/scripts/pen_setup_sequence.py" wait-for-pen \
+      --pose-path "$POSE_OUTPUT" --name "$NAME" --follower-port "$FOLLOWER_PORT" --follower-id "$FOLLOWER_ID" \
+      --open-position "$OPEN_POSITION" --camera-index "$PEN_INDEX" --width "$WRIST_CAMERA_WIDTH" \
+      --height "$WRIST_CAMERA_HEIGHT" --roi "$PEN_ROI" --background "$PEN_IMAGE" \
+      --duration "$DURATION" --max-arm-delta "$MAX_DELTA" \
+      "${PEN_SKIP_ARGS[@]}" --execute --i-understand-this-will-move-robot
     ;;
   *) fail "Unknown command: $COMMAND (run --help)" ;;
 esac
