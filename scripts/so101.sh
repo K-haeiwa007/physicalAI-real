@@ -256,6 +256,7 @@ if [[ "$COMMAND" == pen-wait ]]; then
   awk -v value="$OPEN_POSITION" 'BEGIN { exit !(value >= 0 && value <= 100) }' || fail 'Open position must be in 0..100.'
   is_nonneg_int "$PEN_INDEX" || fail 'Pen camera index must be >= 0.'
   [[ -n "$PEN_ROI" && -n "$PEN_IMAGE" ]] || fail 'PEN_CAMERA_ROI and PEN_BACKGROUND must be configured.'
+  if [[ -n "$PLACEMENT_PLAN" && "$PLACEMENT_PLAN" != /* ]]; then PLACEMENT_PLAN="$PROJECT_DIR/$PLACEMENT_PLAN"; fi
 fi
 if [[ "$COMMAND" == save-pose || "$COMMAND" == save-follower-pose || "$COMMAND" == save-delta || "$COMMAND" == play-pose ]]; then
   [[ "$NAME" =~ ^[A-Za-z][A-Za-z0-9_-]{0,63}$ ]] || fail 'Use --name with letters/digits/_/- (first char a letter).'
