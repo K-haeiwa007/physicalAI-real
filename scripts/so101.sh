@@ -249,6 +249,7 @@ if [[ "$COMMAND" == record ]]; then
   is_pos_int "$EPISODES" || fail 'Episodes must be positive.'
   is_pos_int "$REC_SECONDS" || fail 'Seconds must be positive.'
 fi
+if [[ -n "$PLACEMENT_PLAN" && "$COMMAND" != pen-wait ]]; then fail "--placement-plan is only valid for pen-wait."; fi
 if [[ "$COMMAND" == pen-wait ]]; then
   [[ "$NAME" =~ ^[A-Za-z][A-Za-z0-9_-]{0,63}$ ]] || fail 'pen-wait requires --name with a saved absolute wait pose.'
   [[ "$OPEN_POSITION" =~ ^[0-9]+([.][0-9]+)?$ ]] || fail 'Set a verified PEN_OPEN_POSITION in .env or pass --open-position (0..100).'
@@ -339,14 +340,16 @@ case "$COMMAND" in
   pen-wait)
     PEN_SKIP_ARGS=()
     PEN_LIVE_ARGS=()
+    PEN_PLAN_ARGS=()
     if [[ "$SKIP_MOTOR_CHECK" == true ]]; then PEN_SKIP_ARGS+=(--skip-motor-check); fi
     if [[ "$EXECUTE" == true ]]; then PEN_LIVE_ARGS+=(--execute --i-understand-this-will-move-robot); fi
+    if [[ -n "$PLACEMENT_PLAN" ]]; then PEN_PLAN_ARGS+=(--placement-plan "$PLACEMENT_PLAN"); fi
     run_command "$EXECUTE" follower uv run python "$PROJECT_DIR/scripts/pen_setup_sequence.py" wait-for-pen \
       --pose-path "$POSE_OUTPUT" --name "$NAME" --follower-port "$FOLLOWER_PORT" --follower-id "$FOLLOWER_ID" \
       --open-position "$OPEN_POSITION" --camera-index "$PEN_INDEX" --width "$WRIST_CAMERA_WIDTH" \
       --height "$WRIST_CAMERA_HEIGHT" --roi "$PEN_ROI" --background "$PEN_IMAGE" \
       --duration "$DURATION" --max-arm-delta "$MAX_DELTA" \
-      "${PEN_SKIP_ARGS[@]}" "${PEN_LIVE_ARGS[@]}"
+      "${PEN_PLAN_ARGS[@]}" "${PEN_SKIP_ARGS[@]}" "${PEN_LIVE_ARGS[@]}"
     ;;
   *) fail "Unknown command: $COMMAND (run --help)" ;;
 esac
