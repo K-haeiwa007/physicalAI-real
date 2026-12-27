@@ -18,7 +18,8 @@ def load_plan(path, pose_path, robot_id):
     plan = []
     for key in ("upright", "contact", "retreat"):
         pose, entry = load_pose(pose_path, data[key], arm_only=True)
-        if entry.get("recorded_robot_id") != robot_id:
+        recorded_id = entry.get("recorded_robot_id")
+        if recorded_id and recorded_id != robot_id:
             raise ValueError(f"{key}: recorded robot ID must match")
         plan.append((key, pose))
     close = float(data["grasp_position"])
