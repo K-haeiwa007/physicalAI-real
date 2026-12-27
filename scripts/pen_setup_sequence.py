@@ -86,6 +86,8 @@ def _wait_for_pen(args) -> int:
     if background is None:
         raise ValueError(f"Could not read background image: {args.background}")
 
+    from pen_placement_plan import load_plan, run_plan
+    plan = load_plan(args.placement_plan, args.pose_path, args.follower_id) if args.placement_plan else None
     pose, entry = load_pose(args.pose_path, args.name, arm_only=True)
     recorded_id = entry.get("recorded_robot_id")
     if recorded_id and recorded_id != args.follower_id:
@@ -96,7 +98,7 @@ def _wait_for_pen(args) -> int:
         "camera_index": args.camera_index, "background": str(args.background),
         "roi": args.roi, "minimum_changed_fraction": args.change_fraction,
         "stable_frames": args.stable_frames,
-        "after_detection": "report only; no further robot motion",
+        "after_detection": "operator-confirmed placement" if plan else "report only; no further robot motion",
     }, ensure_ascii=False, indent=2))
     if not require_live_opt_in(args.execute, args.i_understand_this_will_move_robot):
         return 0
@@ -170,6 +172,9 @@ def _wait_for_pen(args) -> int:
             if consecutive == 1 or consecutive % 10 == 0:
                 print(f"ROI changed pixels: {changed_fraction:.1%} ({consecutive}/{args.stable_frames} stable frames)")
             if consecutive >= args.stable_frames:
+                if plan is not None:
+                    run_plan(follower, plan, args.open_position, args.max_arm_delta, args.duration, args.hz)
+                    return 0
                 print("PEN PRESENCE DETECTED. No standing motion was sent; the robot remains at the wait pose.")
                 print("Inspect the pen and loading position before stopping this command.")
                 while True:
@@ -194,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--background", type=Path, required=True)
     capture.add_argument("--execute", action="store_true")
     capture.set_defaults(handler=capture_background)
+    wait.add_argument("--placement-plan", type=Path, help="Optional JSON placement plan")
     wait.add_argument("--pose-path", type=Path, required=True)
     wait.add_argument("--name", required=True)
     wait.add_argument("--follower-port", required=True)
