@@ -45,6 +45,7 @@ PEN_CAMERA_INDEX="${PEN_CAMERA_INDEX:-$WRIST_CAMERA_INDEX}"
 PEN_CAMERA_ROI="${PEN_CAMERA_ROI:-0,0,$WRIST_CAMERA_WIDTH,$WRIST_CAMERA_HEIGHT}"
 PEN_BACKGROUND="${PEN_BACKGROUND:-$HOME/so101-datasets/poses/pen-loading-empty.png}"
 PEN_OPEN_POSITION="${PEN_OPEN_POSITION:-}"
+PEN_PLACEMENT_PLAN="${PEN_PLACEMENT_PLAN:-}"
 
 usage() {
   cat <<'HELP'
@@ -60,7 +61,7 @@ Usage:
   bash scripts/so101.sh cameras [--execute]
   bash scripts/so101.sh diagnose-cameras [--indexes 0,1,2] [--execute]
   bash scripts/so101.sh pen-capture-background [--camera-index N] [--roi x,y,w,h] [--execute]
-  bash scripts/so101.sh pen-wait --name WAIT_POSE [--open-position 0..100] [--execute]
+  bash scripts/so101.sh pen-wait --name WAIT_POSE [--placement-plan FILE] [--open-position 0..100] [--execute]
 
 Safe by default: except 'check', all commands only print a preview unless
 --execute is explicitly present. For robot movements, also verify start pose,
@@ -205,13 +206,14 @@ OPEN_POSITION="$PEN_OPEN_POSITION"
 PEN_INDEX="$PEN_CAMERA_INDEX"
 PEN_ROI="$PEN_CAMERA_ROI"
 PEN_IMAGE="$PEN_BACKGROUND"
+PLACEMENT_PLAN="$PEN_PLACEMENT_PLAN"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --execute) EXECUTE=true; shift ;;
     --with-wrist-camera) WITH_CAMERA=true; shift ;;
     --arm-only) ARM_ONLY=true; shift ;;
     --overwrite) OVERWRITE=true; shift ;;
-    --episode|--name|--seconds|--episodes|--task|--duration|--max-delta|--indexes|--open-position|--camera-index|--roi|--background)
+    --episode|--name|--seconds|--episodes|--task|--duration|--max-delta|--indexes|--open-position|--camera-index|--roi|--background|--placement-plan)
       [[ $# -ge 2 ]] || fail "Missing value after $1"
       case "$1" in
         --episode) EPISODE="$2" ;;
@@ -226,6 +228,7 @@ while [[ $# -gt 0 ]]; do
         --camera-index) PEN_INDEX="$2" ;;
         --roi) PEN_ROI="$2" ;;
         --background) PEN_IMAGE="$2" ;;
+        --placement-plan) PLACEMENT_PLAN="$2" ;;
       esac
       shift 2 ;;
     *) fail "Unknown argument: $1" ;;
