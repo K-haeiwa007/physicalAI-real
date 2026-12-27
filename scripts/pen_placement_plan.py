@@ -1,4 +1,11 @@
-"""Optional post-detection sequence. No hardware access on import."""
+"""Experimental saved-pose placement stages inspired by prior tilt/regrasp work.
+
+Reference: JS-RML/dexterous_ungrasping, script/tilt.py and
+script/motion_primitives.py (MIT; see docs/13_pen_placement_trial.md).
+Those files use ROS/MoveIt Cartesian planning for UR10, which is not directly
+compatible with this SO101/LeRobot setup. This adaptation uses measured joint
+pose presets with operator confirmations; it does not copy their tilt geometry.
+"""
 import json
 import math
 import time
