@@ -73,20 +73,22 @@ def _interpolate(current: dict[str, float], goal: dict[str, float], max_step: fl
 
 
 def _wait_for_pen(args) -> int:
-    if not args.background.is_file():
-        raise FileNotFoundError(
-            f"Empty-scene background missing: {args.background}. Run pen-capture-background first."
-        )
-    try:
-        import cv2
-        import numpy as np
-    except ImportError as exc:
-        raise RuntimeError("OpenCV and NumPy are required in the LeRobot uv environment") from exc
-    background = cv2.imread(str(args.background), cv2.IMREAD_GRAYSCALE)
-    if background is None:
-        raise ValueError(f"Could not read background image: {args.background}")
-
     from pen_placement_plan import load_plan, run_plan
+    plan = load_plan(args.placement_plan, args.pose_path, args.follower_id) if args.placement_plan else None
+    cv2 = np = background = None
+    if not args.manual_confirmation:
+        if not args.background.is_file():
+            raise FileNotFoundError(
+                f"Empty-scene background missing: {args.background}. Run pen-capture-background first."
+            )
+        try:
+            import cv2
+            import numpy as np
+        except ImportError as exc:
+            raise RuntimeError("OpenCV and NumPy are required in the LeRobot uv environment") from exc
+        background = cv2.imread(str(args.background), cv2.IMREAD_GRAYSCALE)
+        if background is None:
+            raise ValueError(f"Could not read background image: {args.background}")
     plan = load_plan(args.placement_plan, args.pose_path, args.follower_id) if args.placement_plan else None
     pose, entry = load_pose(args.pose_path, args.name, arm_only=True)
     recorded_id = entry.get("recorded_robot_id")
@@ -98,21 +100,23 @@ def _wait_for_pen(args) -> int:
         "camera_index": args.camera_index, "background": str(args.background),
         "roi": args.roi, "minimum_changed_fraction": args.change_fraction,
         "stable_frames": args.stable_frames,
-        "after_detection": "operator-confirmed placement" if plan else "report only; no further robot motion",
+        "detection_mode": "manual confirmation" if args.manual_confirmation else "camera background difference",\n        "after_detection": "operator-confirmed placement" if plan else "report only; no further robot motion",
     }, ensure_ascii=False, indent=2))
     if not require_live_opt_in(args.execute, args.i_understand_this_will_move_robot):
         return 0
 
-    camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
-    try:
-        roi_shape = _roi(frame, args.roi).shape[:2]
-    finally:
-        camera.release()
-    if roi_shape != background.shape[:2]:
-        raise ValueError(
-            f"Background size {background.shape[1]}x{background.shape[0]} does not match "
-            f"current ROI {roi_shape[1]}x{roi_shape[0]}; recapture the background."
-        )
+    if not args.manual_confirmation:
+        camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
+        try:
+            roi_shape = _roi(frame, args.roi).shape[:2]
+        finally:
+            camera.release()
+        if roi_shape != background.shape[:2]:
+            raise ValueError(
+                f"Background size {background.shape[1]}x{background.shape[0]} does not match "
+                f"current ROI {roi_shape[1]}x{roi_shape[0]}; recapture the background."
+            )
+    
 
     follower = None
     camera = None
@@ -158,6 +162,18 @@ def _wait_for_pen(args) -> int:
                 f"Background size {background.shape[1]}x{background.shape[0]} does not match "
                 f"current ROI {roi.shape[1]}x{roi.shape[0]}; recapture the background."
             )
+        if args.manual_confirmation:
+            print("Place the pen in the open gripper, remove your hands, then type PEN_READY and press Enter.")
+            if input("> ").strip() != "PEN_READY":
+                print("Manual confirmation cancelled; no placement stage was started.")
+                return 1
+            if plan is not None:
+                run_plan(follower, plan, args.open_position, args.max_arm_delta, args.duration, args.hz)
+                return 0
+            print("Pen placement manually confirmed. No standing motion was sent; Ctrl+C stops this wait.")
+            while True:
+                time.sleep(1)
+
         print("Waiting for a stationary pen in the loading area. Ctrl+C stops this wait.")
         consecutive = 0
         while True:
@@ -199,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--background", type=Path, required=True)
     capture.add_argument("--execute", action="store_true")
     capture.set_defaults(handler=capture_background)
-    wait.add_argument("--placement-plan", type=Path, help="Optional JSON placement plan")
+    wait.add_argument("--placement-plan", type=Path, help="Optional JSON placement plan")\n    wait.add_argument("--manual-confirmation", action="store_true",\n                      help="Wait for operator to confirm the pen is inserted; no camera access")
     wait.add_argument("--pose-path", type=Path, required=True)
     wait.add_argument("--name", required=True)
     wait.add_argument("--follower-port", required=True)
