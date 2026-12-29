@@ -82,12 +82,30 @@ def new_leader(port: str, robot_id: str):
 
 
 def new_follower(port: str, robot_id: str, *, skip_motor_check: bool = False, arm_only: bool = False):
+    """Build a Follower config across LeRobot versions with different config fields."""
+    import inspect
+
     from lerobot.robots.so_follower import SO101Follower, SO101FollowerConfig
-    return SO101Follower(SO101FollowerConfig(
-        id=robot_id, port=port, cameras={}, use_degrees=True,
-        skip_motor_check=skip_motor_check, disable_torque_on_disconnect=True,
-        max_relative_target=None if arm_only else 3.0,  # Avoid absent-gripper read in arm-only mode.
-    ))
+
+    requested = {
+        "id": robot_id,
+        "port": port,
+        "cameras": {},
+        "use_degrees": True,
+        "skip_motor_check": skip_motor_check,
+        "disable_torque_on_disconnect": True,
+        # Avoid absent-gripper read in arm-only mode when the installed version supports this guard.
+        "max_relative_target": None if arm_only else 3.0,
+    }
+    parameters = inspect.signature(SO101FollowerConfig).parameters
+    accepts_extra = any(parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters.values())
+    kwargs = {key: value for key, value in requested.items() if key in parameters or accepts_extra}
+    if skip_motor_check and "skip_motor_check" not in kwargs:
+        raise TypeError(
+            "This LeRobot version does not support --skip-motor-check in SO101FollowerConfig. "
+            "Leave SKIP_MOTOR_CHECK=false and use the default motor check."
+        )
+    return SO101Follower(SO101FollowerConfig(**kwargs))
 
 
 def connect_without_calibration(device: Any) -> None:
