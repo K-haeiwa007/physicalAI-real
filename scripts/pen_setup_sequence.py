@@ -99,7 +99,8 @@ def _wait_for_pen(args) -> int:
         "camera_index": args.camera_index, "background": str(args.background),
         "roi": args.roi, "minimum_changed_fraction": args.change_fraction,
         "stable_frames": args.stable_frames,
-        "detection_mode": "manual confirmation" if args.manual_confirmation else "camera background difference",\n        "after_detection": "operator-confirmed placement" if plan else "report only; no further robot motion",
+        "detection_mode": "manual confirmation" if args.manual_confirmation else "camera background difference",
+        "after_detection": "operator-confirmed placement" if plan else "report only; no further robot motion",
     }, ensure_ascii=False, indent=2))
     if not require_live_opt_in(args.execute, args.i_understand_this_will_move_robot):
         return 0
