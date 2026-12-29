@@ -89,7 +89,6 @@ def _wait_for_pen(args) -> int:
         background = cv2.imread(str(args.background), cv2.IMREAD_GRAYSCALE)
         if background is None:
             raise ValueError(f"Could not read background image: {args.background}")
-    plan = load_plan(args.placement_plan, args.pose_path, args.follower_id) if args.placement_plan else None
     pose, entry = load_pose(args.pose_path, args.name, arm_only=True)
     recorded_id = entry.get("recorded_robot_id")
     if recorded_id and recorded_id != args.follower_id:
@@ -155,13 +154,6 @@ def _wait_for_pen(args) -> int:
             follower.send_action(to_action(positions))
             time.sleep(0.05)
 
-        camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
-        roi = _roi(frame, args.roi)
-        if roi.shape[:2] != background.shape[:2]:
-            raise ValueError(
-                f"Background size {background.shape[1]}x{background.shape[0]} does not match "
-                f"current ROI {roi.shape[1]}x{roi.shape[0]}; recapture the background."
-            )
         if args.manual_confirmation:
             print("Place the pen in the open gripper, remove your hands, then type PEN_READY and press Enter.")
             if input("> ").strip() != "PEN_READY":
@@ -173,6 +165,14 @@ def _wait_for_pen(args) -> int:
             print("Pen placement manually confirmed. No standing motion was sent; Ctrl+C stops this wait.")
             while True:
                 time.sleep(1)
+
+        camera, frame = _camera(cv2, args.camera_index, args.width, args.height)
+        roi = _roi(frame, args.roi)
+        if roi.shape[:2] != background.shape[:2]:
+            raise ValueError(
+                f"Background size {background.shape[1]}x{background.shape[0]} does not match "
+                f"current ROI {roi.shape[1]}x{roi.shape[0]}; recapture the background."
+            )
 
         print("Waiting for a stationary pen in the loading area. Ctrl+C stops this wait.")
         consecutive = 0
